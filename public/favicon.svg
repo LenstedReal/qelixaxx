@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Qelixa">
+  <rect width="32" height="32" rx="8" fill="#0B0A0E"/>
+  <circle cx="16" cy="15.5" r="9.25" fill="none" stroke="#BFC5CE" stroke-width="1.35"/>
+  <path d="M16 8.4c2.1 1.6 3.4 3.3 3.4 5.2" fill="none" stroke="#D72638" stroke-width="1.15" stroke-linecap="round"/>
+  <path d="M11.15 11.35 L20.85 19.65 M20.85 11.35 L11.15 19.65" stroke="#D72638" stroke-width="2.35" stroke-linecap="round"/>
+</svg>
