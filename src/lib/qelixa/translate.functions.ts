@@ -115,6 +115,60 @@ function stripWrappers(value: string): string {
   return text;
 }
 
+async function callCloudflareApi(
+  accountId: string,
+  apiToken: string,
+  text: string,
+  sourceLanguage: string,
+  targetLanguage: string,
+): Promise<TranslateResponse> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/m2m100-1.2b`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiToken}`,
+        },
+        body: JSON.stringify({
+          text,
+          source_lang: sourceLanguage,
+          target_lang: targetLanguage,
+        }),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    if (name === "TimeoutError" || name === "AbortError") return fail("TIMEOUT");
+    return fail("UPSTREAM");
+  }
+
+  if (!response.ok) return fail(workerErrorCode(response.status));
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return fail("BAD_RESPONSE");
+  }
+
+  const translatedText = parseWorkerPayload(body);
+  if (!translatedText) return fail("BAD_RESPONSE");
+
+  return {
+    ok: true,
+    data: {
+      translatedText,
+      sourceLanguage,
+      targetLanguage,
+      model: "@cf/meta/m2m100-1.2b",
+    },
+  };
+}
+
 async function callGrok(
   apiKey: string,
   text: string,
@@ -185,7 +239,10 @@ async function callGrok(
 }
 
 export const getEngineStatus = createServerFn({ method: "GET" }).handler(async (): Promise<EngineStatus> => {
-  if (process.env.CLOUDFLARE_WORKER_URL) return { engine: "m2m100", ready: true };
+  if (
+    process.env.CLOUDFLARE_WORKER_URL ||
+    (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN)
+  ) return { engine: "m2m100", ready: true };
   if (process.env.XAI_API_KEY) return { engine: "grok", ready: true };
   return { engine: "none", ready: false };
 });
@@ -205,6 +262,19 @@ export const translateText = createServerFn({ method: "POST" })
         checked.targetLanguage,
       );
     }
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+    if (accountId && apiToken) {
+      return callCloudflareApi(
+        accountId,
+        apiToken,
+        checked.text,
+        checked.sourceLanguage,
+        checked.targetLanguage,
+      );
+    }
+
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) return fail("CONFIG_MISSING");
     return callGrok(apiKey, checked.text, checked.sourceLanguage, checked.targetLanguage);

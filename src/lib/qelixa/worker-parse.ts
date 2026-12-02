@@ -2,15 +2,17 @@
 export function parseWorkerPayload(body: unknown): string | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
-  const data =
-    record.data && typeof record.data === "object"
-      ? (record.data as Record<string, unknown>)
-      : record;
+  const nested =
+    record.result && typeof record.result === "object"
+      ? (record.result as Record<string, unknown>)
+      : record.data && typeof record.data === "object"
+        ? (record.data as Record<string, unknown>)
+        : record;
   const candidates = [
-    data.translated_text,
-    data.translatedText,
-    data.translation,
-    data.text,
+    nested.translated_text,
+    nested.translatedText,
+    nested.translation,
+    nested.text,
     record.translated_text,
     record.translatedText,
   ];
